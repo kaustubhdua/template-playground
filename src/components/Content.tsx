@@ -18,7 +18,7 @@ import {
   CopyOutlined,
   CheckOutlined,
 } from "@ant-design/icons";
-import { Spin, message, Button } from "antd";
+import { Alert, Button, message, Space, Spin } from "antd";
 import fetchContent from "../utils/fetchContent";
 import { steps } from "../constants/learningSteps/steps";
 import { LearnContentProps } from "../types/components/Content.types";
@@ -28,26 +28,40 @@ const LearnContent: React.FC<LearnContentProps> = ({ file }) => {
   const [content, setContent] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
   const [copied, setCopied] = useState<string | null>(null);
   const navigate = useNavigate();
 
   useEffect(() => {
+    let active = true;
+
     const loadContent = async () => {
+      setLoading(true);
+      setError(null);
+      setContent(null);
+
       try {
-        setLoading(true);
         const contentData = await fetchContent(file);
-        setContent(contentData);
-        setError(null);
+        if (active) {
+          setContent(contentData);
+        }
       } catch (err) {
-        setError("Failed to load content");
-        console.error(err);
+        if (active) {
+          setError("Failed to load content");
+          console.error(err);
+        }
       } finally {
-        setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     };
 
     void loadContent();
-  }, [file]);
+    return () => {
+      active = false;
+    };
+  }, [file, retryCount]);
 
   const currentIndex = steps.findIndex((step) =>
     step.link.includes(file.split(".")[0])
@@ -96,31 +110,57 @@ const LearnContent: React.FC<LearnContentProps> = ({ file }) => {
   }
 
   if (error) {
-    return <div>Error: {error}</div>;
+    return (
+      <ContentContainer>
+        <Alert
+          role="alert"
+          type="error"
+          showIcon
+          message="Unable to load this lesson"
+          description={error}
+          action={
+            <Space wrap>
+              <Button onClick={() => setRetryCount((count) => count + 1)}>
+                Retry
+              </Button>
+              <Button type="primary" onClick={handleExitLearning}>
+                Exit learning
+              </Button>
+            </Space>
+          }
+        />
+      </ContentContainer>
+    );
   }
 
   return (
     <ContentContainer>
-	  {currentIndex !== steps.length - 1 && (
-  		<div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "12px" }}>
-    	  <Button
-			type="link"
-			onClick={handleExitLearning}
-			style={{
-    		  background: "transparent",
-			  border: "none",
-			  color: "#6b7280",
-			  cursor: "pointer",
-			  fontSize: "0.9rem",
-			  textDecoration: "underline",
-			  padding: 0,
-			  height: "auto"
-			}}
-		  >
-			Exit learning
-		  </Button>
-	    </div>
-	  )}
+      {currentIndex !== steps.length - 1 && (
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "flex-end",
+            marginBottom: "12px",
+          }}
+        >
+          <Button
+            type="link"
+            onClick={handleExitLearning}
+            style={{
+              background: "transparent",
+              border: "none",
+              color: "#6b7280",
+              cursor: "pointer",
+              fontSize: "0.9rem",
+              textDecoration: "underline",
+              padding: 0,
+              height: "auto",
+            }}
+          >
+            Exit learning
+          </Button>
+        </div>
+      )}
       {content && (
         <ReactMarkdown
           rehypePlugins={[rehypeRaw, rehypeHighlight]}
@@ -153,14 +193,14 @@ const LearnContent: React.FC<LearnContentProps> = ({ file }) => {
           <LeftOutlined /> Previous
         </NavigationButton>
         {currentIndex === steps.length - 1 ? (
-		  <NavigationButton onClick={handleExitLearning}>
-		  Finish
-		  </NavigationButton>
-		) : (
-		  <NavigationButton onClick={handleNext}>
-		  Next <RightOutlined />
-		  </NavigationButton>
-		)}
+          <NavigationButton onClick={handleExitLearning}>
+            Finish
+          </NavigationButton>
+        ) : (
+          <NavigationButton onClick={handleNext}>
+            Next <RightOutlined />
+          </NavigationButton>
+        )}
       </NavigationButtons>
     </ContentContainer>
   );
