@@ -65,6 +65,7 @@ describe("LearnContent loading errors", () => {
 
     expect(screen.getByTestId("location")).toHaveTextContent("/");
   });
+
   it("ignores a stale response when the lesson file changes before it resolves", async () => {
     let resolveStaleRequest!: (content: string) => void;
     const staleRequest = new Promise<string>((resolve) => {
@@ -106,5 +107,4 @@ describe("LearnContent loading errors", () => {
       screen.getByRole("heading", { name: "Current lesson" }),
     ).toBeInTheDocument();
   });
-
 });
