@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import LearnContent from "../../components/Content";
@@ -65,4 +65,46 @@ describe("LearnContent loading errors", () => {
 
     expect(screen.getByTestId("location")).toHaveTextContent("/");
   });
+  it("ignores a stale response when the lesson file changes before it resolves", async () => {
+    let resolveStaleRequest!: (content: string) => void;
+    const staleRequest = new Promise<string>((resolve) => {
+      resolveStaleRequest = resolve;
+    });
+
+    vi.mocked(fetchContent)
+      .mockReturnValueOnce(staleRequest)
+      .mockResolvedValueOnce("# Current lesson");
+
+    const { rerender } = renderLesson();
+
+    await waitFor(() => {
+      expect(fetchContent).toHaveBeenNthCalledWith(1, "intro.md");
+    });
+
+    rerender(
+      <MemoryRouter initialEntries={["/learn/module1"]}>
+        <LearnContent file="module1.md" />
+        <LocationProbe />
+      </MemoryRouter>,
+    );
+
+    expect(fetchContent).toHaveBeenCalledTimes(2);
+    expect(fetchContent).toHaveBeenNthCalledWith(2, "module1.md");
+    expect(
+      await screen.findByRole("heading", { name: "Current lesson" }),
+    ).toBeInTheDocument();
+
+    await act(async () => {
+      resolveStaleRequest("# Stale lesson");
+      await staleRequest;
+    });
+
+    expect(
+      screen.queryByRole("heading", { name: "Stale lesson" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Current lesson" }),
+    ).toBeInTheDocument();
+  });
+
 });
